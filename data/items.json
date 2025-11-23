@@ -1,0 +1,68 @@
+[
+  {
+    "id": "1a2b3c4d-001",
+    "question": "What is the capital of France?",
+    "answer": "Paris",
+    "difficulty": 3,
+    "interval": 1,
+    "repetitions": 2,
+    "easiness": 2.5,
+    "last_review": "2025-01-15T10:00:00",
+    "next_review": "2025-01-16T10:00:00"
+  },
+  {
+    "id": "1a2b3c4d-002",
+    "question": "What is the square root of 64?",
+    "answer": "8",
+    "difficulty": 2,
+    "interval": 3,
+    "repetitions": 1,
+    "easiness": 2.3,
+    "last_review": "2025-01-10T09:00:00",
+    "next_review": "2025-01-13T09:00:00"
+  },
+  {
+    "id": "1a2b3c4d-003",
+    "question": "Define machine learning.",
+    "answer": "A field of AI where systems learn patterns from data.",
+    "difficulty": 4,
+    "interval": 6,
+    "repetitions": 3,
+    "easiness": 2.7,
+    "last_review": "2025-01-08T08:30:00",
+    "next_review": "2025-01-14T08:30:00"
+  },
+  {
+    "id": "1a2b3c4d-004",
+    "question": "Who wrote the Ramayana?",
+    "answer": "Valmiki",
+    "difficulty": 3,
+    "interval": 1,
+    "repetitions": 0,
+    "easiness": 2.5,
+    "last_review": "2025-01-18T12:00:00",
+    "next_review": "2025-01-18T12:00:00"
+  },
+  {
+    "id": "1a2b3c4d-005",
+    "question": "What is the chemical symbol for Gold?",
+    "answer": "Au",
+    "difficulty": 2,
+    "interval": 4,
+    "repetitions": 2,
+    "easiness": 2.4,
+    "last_review": "2025-01-11T14:00:00",
+    "next_review": "2025-01-15T14:00:00"
+  },
+  {
+    "id": "1a2b3c4d-006",
+    "question": "What is the value of pi (approx)?",
+    "answer": "3.14",
+    "difficulty": 1,
+    "interval": 1,
+    "repetitions": 1,
+    "easiness": 2.3,
+    "last_review": "2025-01-18T09:00:00",
+    "next_review": "2025-01-19T09:00:00"
+  }
+]

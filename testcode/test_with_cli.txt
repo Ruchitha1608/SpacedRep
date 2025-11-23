@@ -1,0 +1,528 @@
+#tested with cli 
+
+
+import json
+import random
+from datetime import datetime
+import time
+import os
+
+# Simple classes without dataclasses
+class Student:
+    def __init__(self, student_id, name, learning_pace=1.0, current_streak=0, join_date=None, weak_topics=None, performance_history=None):
+        self.student_id = student_id
+        self.name = name
+        self.learning_pace = learning_pace
+        self.current_streak = current_streak
+        self.join_date = join_date or str(datetime.now().date())
+        self.weak_topics = weak_topics or []
+        self.performance_history = performance_history or []
+
+class Topic:
+    def __init__(self, topic_id, name, subject, description, total_cards):
+        self.topic_id = topic_id
+        self.name = name
+        self.subject = subject
+        self.description = description
+        self.total_cards = total_cards
+
+class Flashcard:
+    def __init__(self, card_id, question, answer, explanation, topic_id, difficulty_level, times_reviewed=0, times_correct=0, consecutive_correct=0, next_review_date=None,options=None):
+        self.card_id = card_id
+        self.question = question
+        self.answer = answer
+        self.explanation = explanation
+        self.topic_id = topic_id
+        self.difficulty_level = difficulty_level
+        self.times_reviewed = times_reviewed
+        self.times_correct = times_correct
+        self.consecutive_correct = consecutive_correct
+        self.next_review_date = next_review_date
+        self.options = options
+
+class Lesson:
+    def __init__(self, lesson_id, name, subject, topics, start_date=None, current_day=0, completed_days=None):
+        self.lesson_id = lesson_id
+        self.name = name
+        self.subject = subject
+        self.topics = topics
+        self.start_date = start_date
+        self.current_day = current_day
+        self.completed_days = completed_days or []
+
+class ReviewSession:
+    def __init__(self, session_id, student_id, lesson_id, session_date, day_number, score, questions_asked=None, answers_given=None, correct_answers=None):
+        self.session_id = session_id
+        self.student_id = student_id
+        self.lesson_id = lesson_id
+        self.session_date = session_date
+        self.day_number = day_number
+        self.score = score
+        self.questions_asked = questions_asked or []
+        self.answers_given = answers_given or []
+        self.correct_answers = correct_answers or []
+
+class SpacedRepetitionSystem:
+    def __init__(self):
+        self.students = []
+        self.topics = []
+        self.flashcards = []
+        self.lessons = []
+        self.sessions = []
+        self.current_student = None
+        self.current_lesson = None
+        self.data_folder = "data"  # Folder where JSON files are stored
+        
+    def get_file_path(self, filename):
+        """Get full path for JSON files in data folder"""
+        return os.path.join(self.data_folder, filename)
+    
+    def load_data_from_json(self):
+        """Load all data from JSON files in data folder"""
+        try:
+            # Create data folder if it doesn't exist
+            if not os.path.exists(self.data_folder):
+                os.makedirs(self.data_folder)
+                print(f"📁 Created {self.data_folder} folder")
+
+            # Load topics
+            topics_path = self.get_file_path('topics.json')
+            if os.path.exists(topics_path):
+                with open(topics_path, 'r', encoding='utf-16') as f:  # Changed to utf-16
+                    data = json.load(f)
+                    self.topics = [Topic(**item) for item in data.get('topics', [])]
+                print(f"✅ Loaded {len(self.topics)} topics from {topics_path}")
+            else:
+                print(f"❌ {topics_path} not found!")
+                return False
+
+            # Load flashcards
+            flashcards_path = self.get_file_path('flashcards.json')
+            if os.path.exists(flashcards_path):
+                with open(flashcards_path, 'r', encoding='utf-16') as f:  # Changed to utf-16
+                    data = json.load(f)
+                    self.flashcards = [Flashcard(**item) for item in data.get('flashcards', [])]
+                print(f"✅ Loaded {len(self.flashcards)} flashcards from {flashcards_path}")
+            else:
+                print(f"❌ {flashcards_path} not found!")
+                return False
+
+            # Load lessons
+            lessons_path = self.get_file_path('lessons.json')
+            if os.path.exists(lessons_path):
+                with open(lessons_path, 'r', encoding='utf-16') as f:  # Changed to utf-16
+                    data = json.load(f)
+                    self.lessons = [Lesson(**item) for item in data.get('lessons', [])]
+                print(f"✅ Loaded {len(self.lessons)} lessons from {lessons_path}")
+            else:
+                print(f"❌ {lessons_path} not found!")
+                return False
+
+            # Load students
+            students_path = self.get_file_path('students.json')
+            if os.path.exists(students_path) and os.path.getsize(students_path) > 0:
+                try:
+                    # Try UTF-8 first
+                    with open(students_path, 'r', encoding='utf-8') as f:
+                        data = json.load(f)
+                    self.students = [Student(**item) for item in data.get('students', [])]
+                    print(f"✅ Loaded {len(self.students)} students from {students_path}")
+                except UnicodeDecodeError:
+                    try:
+                        # Try UTF-16 if UTF-8 fails
+                        with open(students_path, 'r', encoding='utf-16') as f:
+                            data = json.load(f)
+                        self.students = [Student(**item) for item in data.get('students', [])]
+                        print(f"✅ Loaded {len(self.students)} students from {students_path} (UTF-16)")
+                    except Exception as e:
+                        print(f"⚠️ Error loading students (starting fresh): {e}")
+                        self.students = []
+                except Exception as e:
+                    print(f"⚠️ Error loading students (starting fresh): {e}")
+                    self.students = []
+            else:
+                print("ℹ️ No students data found, starting fresh")
+                self.students = []
+
+            # Load sessions with multiple encoding attempts
+            sessions_path = self.get_file_path('sessions.json')
+            if os.path.exists(sessions_path) and os.path.getsize(sessions_path) > 0:
+                try:
+                    # Try UTF-8 first
+                    with open(sessions_path, 'r', encoding='utf-8') as f:
+                        data = json.load(f)
+                    self.sessions = [ReviewSession(**item) for item in data.get('sessions', [])]
+                    print(f"✅ Loaded {len(self.sessions)} sessions from {sessions_path}")
+                except UnicodeDecodeError:
+                    try:
+                        # Try UTF-16 if UTF-8 fails
+                        with open(sessions_path, 'r', encoding='utf-16') as f:
+                            data = json.load(f)
+                        self.sessions = [ReviewSession(**item) for item in data.get('sessions', [])]
+                        print(f"✅ Loaded {len(self.sessions)} sessions from {sessions_path} (UTF-16)")
+                    except Exception as e:
+                        print(f"⚠️ Error loading sessions (starting fresh): {e}")
+                        self.sessions = []
+                except Exception as e:
+                    print(f"⚠️ Error loading sessions (starting fresh): {e}")
+                    self.sessions = []
+            else:
+                print("ℹ️ No sessions data found, starting fresh")
+                self.sessions = []
+
+            return True
+
+
+        except Exception as e:
+            print(f"❌ Unexpected error loading data: {e}")
+            return False
+    
+    def save_student_data(self):
+        """Save only student and session data to JSON files in data folder"""
+        try:
+            # Ensure data folder exists
+            if not os.path.exists(self.data_folder):
+                os.makedirs(self.data_folder)
+
+            # Save students with UTF-8 encoding
+            students_path = self.get_file_path('students.json')
+            students_data = {'students': [s.__dict__ for s in self.students]}
+            with open(students_path, 'w', encoding='utf-8') as f:  # Use UTF-8 for new files
+                json.dump(students_data, f, indent=2, ensure_ascii=False)
+            
+            # Save sessions with UTF-8 encoding
+            sessions_path = self.get_file_path('sessions.json')
+            sessions_data = {'sessions': [s.__dict__ for s in self.sessions]}
+            with open(sessions_path, 'w', encoding='utf-8') as f:  # Use UTF-8 for new files
+                json.dump(sessions_data, f, indent=2, ensure_ascii=False)
+            
+            print(f"💾 Student data and sessions saved to {self.data_folder} folder!")
+            return True
+            
+        except Exception as e:
+            print(f"❌ Error saving data: {e}")
+            return False
+    
+    def register_student(self):
+        print("\n--- NEW STUDENT REGISTRATION ---")
+        student_id = input("Enter student ID: ")
+        name = input("Enter your name: ")
+        
+        # Check if student ID already exists
+        if any(s.student_id == student_id for s in self.students):
+            print("❌ Student ID already exists!")
+            return None
+        
+        new_student = Student(student_id=student_id, name=name)
+        self.students.append(new_student)
+        self.current_student = new_student
+        print(f"✅ Student {name} registered successfully!")
+        
+        self.save_student_data()
+        return new_student
+    
+    def login_student(self):
+        print("\n--- STUDENT LOGIN ---")
+        student_id = input("Enter student ID: ")
+        
+        for student in self.students:
+            if student.student_id == student_id:
+                self.current_student = student
+                print(f"✅ Welcome back, {student.name}!")
+                return student
+        
+        print("❌ Student not found!")
+        return None
+    
+    def show_available_lessons(self):
+        print("\n--- AVAILABLE LESSONS ---")
+        for i, lesson in enumerate(self.lessons, 1):
+            topic_names = []
+            for topic_id in lesson.topics:
+                topic = next((t for t in self.topics if t.topic_id == topic_id), None)
+                if topic:
+                    topic_names.append(topic.name)
+            
+            print(f"{i}. {lesson.name} ({lesson.subject}) - Topics: {', '.join(topic_names)}")
+    
+    def select_lesson(self):
+        if not self.lessons:
+            print("❌ No lessons available!")
+            return None
+            
+        self.show_available_lessons()
+        try:
+            choice = int(input(f"\nChoose lesson (1-{len(self.lessons)}): ")) - 1
+            if 0 <= choice < len(self.lessons):
+                self.current_lesson = self.lessons[choice]
+                print(f"🎯 Selected lesson: {self.current_lesson.name}")
+                return self.current_lesson
+            else:
+                print("❌ Invalid choice!")
+        except ValueError:
+            print("❌ Please enter a valid number!")
+        return None
+    
+    def get_questions_for_day(self, day_number):
+        """Get 10 questions based on day algorithm"""
+        if not self.current_lesson:
+            return []
+            
+        lesson_cards = [card for card in self.flashcards 
+                       if card.topic_id in self.current_lesson.topics]
+        
+        if len(lesson_cards) < 10:
+            print(f"⚠️ Only {len(lesson_cards)} questions available!")
+            return lesson_cards
+        
+        if day_number == 1:
+            return random.sample(lesson_cards, 10)
+        elif day_number == 2:
+            day1_questions = self.get_previous_session_questions(1)
+            available = [c for c in lesson_cards if c.question not in day1_questions]
+            return random.sample(available, 10) if len(available) >= 10 else lesson_cards[:10]
+        elif day_number == 3:
+            weak_cards = self.identify_weak_cards()
+            if len(weak_cards) >= 6:
+                return weak_cards[:6] + random.sample(lesson_cards, 4)
+            return weak_cards + random.sample(lesson_cards, 10 - len(weak_cards))
+        elif day_number == 5:
+            weak_cards = self.identify_weak_cards()
+            if len(weak_cards) >= 8:
+                return weak_cards[:8] + random.sample(lesson_cards, 2)
+            return weak_cards + random.sample(lesson_cards, 10 - len(weak_cards))
+        elif day_number == 7:
+            return random.sample(lesson_cards, 10)
+        
+        return lesson_cards[:10]
+    
+    def get_previous_session_questions(self, day_number):
+        if not self.current_student or not self.current_lesson:
+            return []
+            
+        for session in self.sessions:
+            if (session.student_id == self.current_student.student_id and 
+                session.lesson_id == self.current_lesson.lesson_id and 
+                session.day_number == day_number):
+                return session.questions_asked
+        return []
+    
+    def identify_weak_cards(self):
+        weak_cards = []
+        if not self.current_student or not self.current_lesson:
+            return weak_cards
+            
+        student_sessions = [s for s in self.sessions 
+                           if s.student_id == self.current_student.student_id 
+                           and s.lesson_id == self.current_lesson.lesson_id]
+        
+        student_questions = {}
+        for session in student_sessions:
+            for i, question in enumerate(session.questions_asked):
+                if question not in student_questions:
+                    student_questions[question] = {
+                        'correct': session.correct_answers[i] == session.answers_given[i],
+                        'card': next((c for c in self.flashcards if c.question == question), None)
+                    }
+        
+        for question, data in student_questions.items():
+            if data['card'] and not data['correct']:
+                weak_cards.append(data['card'])
+        
+        return weak_cards
+    
+    def take_quiz(self, day_number):
+        if not self.current_lesson or not self.current_student:
+            print("❌ Please select a lesson and student first!")
+            return
+        
+        print(f"\n🎯 DAY {day_number} QUIZ: {self.current_lesson.name}")
+        print("=" * 50)
+        
+        questions = self.get_questions_for_day(day_number)
+        if not questions:
+            print("❌ No questions available!")
+            return
+        
+        score = 0
+        questions_asked = []
+        answers_given = []
+        correct_answers = []
+        
+        for i, card in enumerate(questions, 1):
+            print(f"\nQ{i}/10: {card.question}")
+            
+            # Display multiple choice options
+            if hasattr(card, 'options') and card.options:
+                for option in card.options:
+                    print(f"  {option}")
+                print("\nEnter your choice (A/B/C/D): ")
+            else:
+                print("Enter your answer: ")
+            
+            user_answer = input("Your answer: ").strip().upper()
+            
+            questions_asked.append(card.question)
+            answers_given.append(user_answer)
+            correct_answers.append(card.answer)
+            
+            card.times_reviewed += 1
+            
+            if user_answer == card.answer:
+                print("✅ Correct!")
+                score += 1
+                card.times_correct += 1
+                card.consecutive_correct += 1
+            else:
+                print(f"❌ Incorrect. The correct answer is: {card.answer}")
+                if hasattr(card, 'options') and card.options:
+                    # Show which option was correct
+                    correct_option = next((opt for opt in card.options if opt.startswith(card.answer + ")")), "")
+                    print(f"   Correct: {correct_option}")
+                print(f"💡 Explanation: {card.explanation}")
+                card.consecutive_correct = 0
+        
+        final_score = score / len(questions)
+        
+        # Create session and update progress (same as before)
+        session = ReviewSession(
+            session_id=f"S{len(self.sessions)+1}",
+            student_id=self.current_student.student_id,
+            lesson_id=self.current_lesson.lesson_id,
+            session_date=datetime.now().isoformat(),
+            day_number=day_number,
+            score=final_score,
+            questions_asked=questions_asked,
+            answers_given=answers_given,
+            correct_answers=correct_answers
+        )
+        self.sessions.append(session)
+        
+        self.current_student.performance_history.append({
+            'lesson_id': self.current_lesson.lesson_id,
+            'day': day_number,
+            'score': final_score,
+            'date': datetime.now().isoformat()
+        })
+        
+        if final_score < 0.6:
+            for card in questions:
+                if card.topic_id not in self.current_student.weak_topics:
+                    self.current_student.weak_topics.append(card.topic_id)
+        
+        print(f"\n🎉 QUIZ COMPLETED!")
+        print(f"📊 Score: {score}/10 ({final_score:.1%})")
+        
+        self.save_student_data()
+    
+    def show_progress(self):
+        if not self.current_student:
+            print("❌ Please login first!")
+            return
+        
+        print(f"\n--- PROGRESS REPORT: {self.current_student.name} ---")
+        print(f"Learning Pace: {self.current_student.learning_pace}")
+        print(f"Current Streak: {self.current_student.current_streak}")
+        print(f"Weak Topics: {len(self.current_student.weak_topics)}")
+        
+        student_sessions = [s for s in self.sessions 
+                           if s.student_id == self.current_student.student_id]
+        
+        if student_sessions:
+            print("\n📈 RECENT QUIZZES:")
+            for session in student_sessions[-5:]:
+                lesson_name = next((l.name for l in self.lessons 
+                                  if l.lesson_id == session.lesson_id), "Unknown")
+                print(f"  Day {session.day_number} - {lesson_name}: {session.score:.1%}")
+    
+    def simulate_7_day_cycle(self):
+        if not self.current_lesson or not self.current_student:
+            print("❌ Please select a lesson and login first!")
+            return
+        
+        print("\n🚀 SIMULATING 7-DAY CYCLE (1 minute = 1 day)")
+        print("This will take approximately 7 minutes...")
+        
+        for day in [1, 2, 3, 5, 7]:
+            print(f"\n⏰ Starting Day {day}...")
+            self.take_quiz(day)
+            
+            if day < 7:
+                wait_time = 0.5
+                print(f"⏳ Waiting {wait_time} minute(s) for next day...")
+                time.sleep(wait_time * 60)
+        
+        print("\n🎊 7-DAY CYCLE COMPLETED!")
+        self.show_progress()
+    
+    def get_next_day(self):
+        if not self.current_lesson or not self.current_student:
+            return 1
+            
+        student_lesson_sessions = [s for s in self.sessions 
+                                  if s.student_id == self.current_student.student_id 
+                                  and s.lesson_id == self.current_lesson.lesson_id]
+        
+        completed_days = [s.day_number for s in student_lesson_sessions]
+        
+        if not completed_days:
+            return 1
+        elif 1 in completed_days and 2 not in completed_days:
+            return 2
+        elif 2 in completed_days and 3 not in completed_days:
+            return 3
+        elif 3 in completed_days and 5 not in completed_days:
+            return 5
+        elif 5 in completed_days and 7 not in completed_days:
+            return 7
+        else:
+            print("✅ Lesson completed! Start a new lesson.")
+            return 0
+    
+    def run(self):
+        print("Loading data from JSON files...")
+        if not self.load_data_from_json():
+            print("❌ Failed to load data files. Please check your JSON files.")
+            return
+        
+        while True:
+            print("\n" + "="*50)
+            print("         SPACED REPETITION SYSTEM")
+            print("="*50)
+            print("1. Register New Student")
+            print("2. Login Student")
+            print("3. Select Lesson")
+            print("4. Take Today's Quiz")
+            print("5. Simulate 7-Day Cycle (1 min = 1 day)")
+            print("6. Show Progress")
+            print("7. Exit")
+            
+            choice = input("\nChoose option (1-7): ").strip()
+            
+            if choice == "1":
+                self.register_student()
+            elif choice == "2":
+                self.login_student()
+            elif choice == "3":
+                self.select_lesson()
+            elif choice == "4":
+                if self.current_lesson and self.current_student:
+                    current_day = self.get_next_day()
+                    if current_day > 0:
+                        self.take_quiz(current_day)
+                else:
+                    print("❌ Please select a lesson and login first!")
+            elif choice == "5":
+                self.simulate_7_day_cycle()
+            elif choice == "6":
+                self.show_progress()
+            elif choice == "7":
+                self.save_student_data()
+                print("👋 Goodbye!")
+                break
+            else:
+                print("❌ Invalid choice!")
+
+if __name__ == "__main__":
+    system = SpacedRepetitionSystem()
+    system.run()
